@@ -21,8 +21,12 @@ public sealed class MetadataStore
     private readonly object _gate = new();
     private Document _doc;
 
+    /// <summary>The data directory this store reads and writes.</summary>
+    public string DataDir { get; }
+
     public MetadataStore(string dataDir)
     {
+        DataDir = dataDir;
         Directory.CreateDirectory(dataDir);
         _path = Path.Combine(dataDir, "meta.json");
         _doc = File.Exists(_path)
