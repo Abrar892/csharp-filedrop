@@ -1,5 +1,7 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -17,7 +19,19 @@ public sealed class FileDropClient : IDisposable
 
     public FileDropClient(string baseUrl, string? bearerToken = null)
     {
-        _http = new HttpClient { BaseAddress = new Uri(baseUrl.TrimEnd('/') + "/") };
+        // Connect with a raw socket, not the platform HTTP stack: the default
+        // handler routes through the environment proxy, which cannot reach a
+        // loopback server, while a direct socket connects fine.
+        var handler = new SocketsHttpHandler { UseProxy = false };
+        handler.ConnectCallback = async (context, ct) =>
+        {
+            var addresses = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, ct);
+            var address = addresses.FirstOrDefault(IPAddress.IsLoopback) ?? addresses[0];
+            var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+            await socket.ConnectAsync(address, context.DnsEndPoint.Port, ct);
+            return new NetworkStream(socket, ownsSocket: true);
+        };
+        _http = new HttpClient(handler) { BaseAddress = new Uri(baseUrl.TrimEnd('/') + "/") };
         if (bearerToken is not null)
             _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", bearerToken);
     }
@@ -67,12 +81,7 @@ public sealed class FileDropClient : IDisposable
         request.Headers.TryAddWithoutValidation("Upload-Offset", offset.ToString());
         using var res = await _http.SendAsync(request);
         await EnsureSuccessAsync(res);
-        var doc = await res.Content.ReadFromJsonAsync<JsonElement>(Json);
-        var completed = doc.GetProperty("completed").GetBoolean();
-        var fileId = doc.TryGetProperty("fileId", out var f) && f.ValueKind == JsonValueKind.String
-            ? f.GetString()
-            : null;
-        return new UploadSession(id, "", 0, null, doc.GetProperty("offset").GetInt64(), DateTimeOffset.UtcNow, completed, fileId);
+        return (await res.Content.ReadFromJsonAsync<UploadSession>(Json))!;
     }
 
     public async Task AbortUploadAsync(string id)

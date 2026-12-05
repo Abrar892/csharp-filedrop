@@ -174,13 +174,7 @@ public sealed class HttpServer
         try
         {
             var session = _chunks.Append(id, offset, chunk);
-            return await WriteJsonAsync(ctx, 200, new
-            {
-                session.Id,
-                session.Offset,
-                session.Completed,
-                session.FileId,
-            });
+            return await WriteJsonAsync(ctx, 200, session);
         }
         catch (KeyNotFoundException ex)
         {

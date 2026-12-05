@@ -127,7 +127,7 @@ public sealed class ChunkStore
                     $"SHA-256 mismatch: file hashes to {sha256}, expected {session.ExpectedSha256}. Upload discarded.");
             }
 
-            var fileId = sha256[..16];
+            var fileId = Guid.NewGuid().ToString("N")[..16];
             var dest = Path.Combine(_filesDir, sha256);
             if (!File.Exists(dest))
                 File.Move(PartPath(id), dest);
