@@ -1,0 +1,21 @@
+## .NET build output
+bin/
+obj/
+out/
+
+## Test results
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+
+## OS / editor
+.DS_Store
+Thumbs.db
+.vs/
+*.user
+*.suo
+
+## Runtime data
+data/
+*.part
